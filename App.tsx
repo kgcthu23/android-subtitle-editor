@@ -153,10 +153,10 @@ export default function App() {
 
           {/* Controls */}
           <View style={styles.controlsRow}>
-            <Button title="Video" onPress={loadVideo} color="#666" />
-            <Button title="Orig SRT" onPress={loadOriginal} color="#9C27B0" />
-            <Button title="Trans SRT" onPress={loadTranslated} color="#4CAF50" />
-            <Button title="Save" onPress={saveSubtitle} color="#2196F3" />
+            <Button title="Video" onPress={loadVideo} color="#888" />
+            <Button title="Orig SRT" onPress={loadOriginal} color="#BB86FC" />
+            <Button title="Trans SRT" onPress={loadTranslated} color="#81C784" />
+            <Button title="Save" onPress={saveSubtitle} color="#64B5F6" />
           </View>
 
           {/* Bottom Subtitle List */}
@@ -184,21 +184,21 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000', // Video area dark
+    backgroundColor: '#121212', // Video area dark
   },
   topSection: {
     width: '100%',
-    backgroundColor: '#000',
+    backgroundColor: '#121212',
   },
   controlsRow: {
     flexDirection: 'row',
     justifyContent: 'space-around',
     padding: 10,
-    backgroundColor: '#333',
+    backgroundColor: '#1e1e1e',
   },
   bottomSection: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#121212',
   },
   emptyState: {
     flex: 1,
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: {
-    color: '#888',
+    color: '#aaa',
     fontSize: 16,
     marginBottom: 8,
   }

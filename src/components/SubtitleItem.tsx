@@ -33,6 +33,7 @@ export const SubtitleItem = React.memo(({ item, isActive, onTextChange, onPress 
                     onChangeText={(text) => onTextChange(item.id, text)}
                     multiline
                     placeholder="Enter translated subtitle here..."
+                    placeholderTextColor="#888"
                 />
             </View>
         </TouchableOpacity>
@@ -44,13 +45,13 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         padding: 10,
         borderBottomWidth: 1,
-        borderBottomColor: '#ccc',
-        backgroundColor: '#fff',
+        borderBottomColor: '#333',
+        backgroundColor: '#1e1e1e',
     },
     activeContainer: {
-        backgroundColor: '#e3f2fd',
+        backgroundColor: '#382f42', // a soft purplish tint
         borderLeftWidth: 4,
-        borderLeftColor: '#2196F3',
+        borderLeftColor: '#BB86FC',
     },
     leftColumn: {
         width: 40,
@@ -64,27 +65,28 @@ const styles = StyleSheet.create({
     indexText: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#333',
+        color: '#e0e0e0',
     },
     timeText: {
         fontSize: 12,
-        color: '#666',
+        color: '#aaa',
         marginBottom: 4,
     },
     originalText: {
         fontSize: 14,
-        color: '#444',
+        color: '#ccc',
         marginBottom: 8,
         fontStyle: 'italic',
     },
     textInput: {
         borderWidth: 1,
-        borderColor: '#ddd',
+        borderColor: '#444',
         borderRadius: 6,
         padding: 8,
         minHeight: 60,
         fontSize: 16,
+        color: '#fff',
         textAlignVertical: 'top',
-        backgroundColor: '#fafafa',
+        backgroundColor: '#2a2a2a',
     },
 });

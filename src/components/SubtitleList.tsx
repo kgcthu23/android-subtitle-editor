@@ -88,7 +88,7 @@ export function SubtitleList({ subtitles, activeId, onTextChange, onSubtitlePres
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f5f5f5',
+        backgroundColor: '#121212',
     },
     listContent: {
         paddingBottom: 80, // Extra padding for button
