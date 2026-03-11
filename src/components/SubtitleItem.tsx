@@ -44,13 +44,13 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         padding: 10,
         borderBottomWidth: 1,
-        borderBottomColor: '#ccc',
-        backgroundColor: '#fff',
+        borderBottomColor: '#2b2b2b',
+        backgroundColor: '#1e1e1e',
     },
     activeContainer: {
-        backgroundColor: '#e3f2fd',
+        backgroundColor: '#2c3e50', // Soft blueish dark out
         borderLeftWidth: 4,
-        borderLeftColor: '#2196F3',
+        borderLeftColor: '#4fc3f7',
     },
     leftColumn: {
         width: 40,
@@ -64,27 +64,28 @@ const styles = StyleSheet.create({
     indexText: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#333',
+        color: '#e0e0e0',
     },
     timeText: {
         fontSize: 12,
-        color: '#666',
+        color: '#9e9e9e',
         marginBottom: 4,
     },
     originalText: {
         fontSize: 14,
-        color: '#444',
+        color: '#bdbdbd',
         marginBottom: 8,
         fontStyle: 'italic',
     },
     textInput: {
         borderWidth: 1,
-        borderColor: '#ddd',
+        borderColor: '#424242',
         borderRadius: 6,
         padding: 8,
         minHeight: 60,
         fontSize: 16,
+        color: '#fff',
         textAlignVertical: 'top',
-        backgroundColor: '#fafafa',
+        backgroundColor: '#2a2a2a',
     },
 });

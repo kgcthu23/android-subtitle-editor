@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, View, KeyboardAvoidingView, Platform, Button, Alert, Text } from 'react-native';
+import { StyleSheet, View, KeyboardAvoidingView, Platform, Button, Alert, Text, AppState, BackHandler, TouchableOpacity } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { VideoPlayer } from './src/components/VideoPlayer';
@@ -9,12 +9,86 @@ import { SubtitleList } from './src/components/SubtitleList';
 import { SubtitleLine } from './src/types';
 import { parseSrt, generateSrt } from './src/utils/srtParser';
 import { VideoPlayer as ExpoVideoPlayer } from 'expo-video';
+import { MaterialIcons } from '@expo/vector-icons';
+import { SidebarMenu } from './src/components/SidebarMenu';
 
 export default function App() {
   const [subtitles, setSubtitles] = useState<SubtitleLine[]>([]);
   const [videoUri, setVideoUri] = useState<string | undefined>();
   const [activeSubtitleId, setActiveSubtitleId] = useState<string | undefined>();
+  const [initialTime, setInitialTime] = useState<number | undefined>();
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
   const playerRef = useRef<ExpoVideoPlayer | null>(null);
+  const currentTimeRef = useRef<number>(0);
+
+  const AUTOSAVE_PATH = `${FileSystem.documentDirectory}autosave.json`;
+
+  useEffect(() => {
+    const loadAutosave = async () => {
+      try {
+        const fileInfo = await FileSystem.getInfoAsync(AUTOSAVE_PATH);
+        if (fileInfo.exists) {
+          const content = await FileSystem.readAsStringAsync(AUTOSAVE_PATH);
+          const data = JSON.parse(content);
+          if (data.currentTime) setInitialTime(data.currentTime);
+          if (data.subtitles && data.subtitles.length > 0) setSubtitles(data.subtitles);
+          if (data.videoUri) setVideoUri(data.videoUri);
+        }
+      } catch (e) {
+        console.log('Failed to load autosave', e);
+      }
+    };
+    loadAutosave();
+  }, []);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', async (nextAppState) => {
+      if (nextAppState === 'background' || nextAppState === 'inactive') {
+        try {
+          const dataToSave = JSON.stringify({
+            subtitles,
+            videoUri,
+            currentTime: currentTimeRef.current
+          });
+          await FileSystem.writeAsStringAsync(AUTOSAVE_PATH, dataToSave);
+        } catch (e) {
+          console.log('Failed to autosave', e);
+        }
+      }
+    });
+    return () => subscription.remove();
+  }, [subtitles, videoUri]);
+
+  useEffect(() => {
+    const backAction = () => {
+      Alert.alert('Exit App', 'Are you sure you want to exit?', [
+        {
+          text: 'Cancel',
+          onPress: () => null,
+          style: 'cancel',
+        },
+        {
+          text: 'Save and Exit',
+          onPress: async () => {
+            const success = await saveSubtitle();
+            if (success) {
+              BackHandler.exitApp();
+            }
+          },
+        },
+        {
+          text: 'Exit without saving',
+          onPress: () => BackHandler.exitApp(),
+          style: 'destructive',
+        },
+      ]);
+      return true; // prevents default behavior (exit app)
+    };
+
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => backHandler.remove();
+  }, [subtitles]);
 
   const handleTextChange = (id: string, newText: string) => {
     setSubtitles(prev => prev.map(sub => sub.id === id ? { ...sub, translatedText: newText } : sub));
@@ -28,6 +102,7 @@ export default function App() {
   };
 
   const handleTimeUpdate = (timeSec: number) => {
+    currentTimeRef.current = timeSec;
     const timeMs = timeSec * 1000;
     const activeSub = subtitles.find(sub => timeMs >= sub.startTime && timeMs <= sub.endTime);
 
@@ -106,10 +181,10 @@ export default function App() {
     }
   };
 
-  const saveSubtitle = async () => {
+  const saveSubtitle = async (): Promise<boolean> => {
     if (subtitles.length === 0) {
       Alert.alert('No Subtitles', 'There are no subtitles to save.');
-      return;
+      return false;
     }
     try {
       const srtContent = generateSrt(subtitles);
@@ -121,16 +196,44 @@ export default function App() {
           const newFileUri = await FileSystem.StorageAccessFramework.createFileAsync(directoryUri, 'translated.srt', 'application/x-subrip');
           await FileSystem.writeAsStringAsync(newFileUri, srtContent, { encoding: FileSystem.EncodingType.UTF8 });
           Alert.alert('Success', 'File saved successfully.');
+          return true;
         }
+        return false;
       } else {
         const fileUri = `${FileSystem.documentDirectory}translated.srt`;
         await FileSystem.writeAsStringAsync(fileUri, srtContent, { encoding: FileSystem.EncodingType.UTF8 });
         Alert.alert('Success', `Subtitle saved to document directory.`);
+        return true;
       }
     } catch (err) {
       console.log('Error saving subtitle:', err);
       Alert.alert('Error', 'Could not save subtitle.');
+      return false;
     }
+  };
+
+  const resetApp = async () => {
+    Alert.alert('Reset State', 'Are you sure you want to clear your current work?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Clear',
+        style: 'destructive',
+        onPress: async () => {
+          setSubtitles([]);
+          setVideoUri(undefined);
+          setActiveSubtitleId(undefined);
+          setInitialTime(0);
+          currentTimeRef.current = 0;
+          setIsSidebarOpen(false);
+          try {
+            await FileSystem.deleteAsync(AUTOSAVE_PATH, { idempotent: true });
+          } catch (e) { }
+          if (playerRef.current) {
+            playerRef.current.pause();
+          }
+        }
+      }
+    ]);
   };
 
   return (
@@ -141,6 +244,14 @@ export default function App() {
           style={styles.container}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
+          {/* Header Bar */}
+          <View style={styles.headerBar}>
+            <TouchableOpacity onPress={() => setIsSidebarOpen(true)} style={styles.hamburger}>
+              <MaterialIcons name="menu" size={28} color="#fff" />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>Subtitle Edit</Text>
+          </View>
+
           {/* Top Video Player */}
           <View style={styles.topSection}>
             <VideoPlayer
@@ -148,6 +259,7 @@ export default function App() {
               videoSource={videoUri}
               onTimeUpdate={handleTimeUpdate}
               currentSubtitle={activeSubtitleId ? subtitles.find(s => s.id === activeSubtitleId)?.translatedText : undefined}
+              initialTime={initialTime}
             />
           </View>
 
@@ -176,6 +288,13 @@ export default function App() {
             )}
           </View>
         </KeyboardAvoidingView>
+
+        {/* Sidebar Overlay Modal */}
+        <SidebarMenu
+          isOpen={isSidebarOpen}
+          onClose={() => setIsSidebarOpen(false)}
+          onHomePress={resetApp}
+        />
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -184,11 +303,29 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000', // Video area dark
+    backgroundColor: '#121212', // Softer dark background
+  },
+  headerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    backgroundColor: '#1E1E1E',
+    borderBottomWidth: 1,
+    borderBottomColor: '#2C2C2C',
+  },
+  hamburger: {
+    padding: 5,
+    marginRight: 15,
+  },
+  headerTitle: {
+    color: '#E0E0E0',
+    fontSize: 18,
+    fontWeight: 'bold',
   },
   topSection: {
     width: '100%',
-    backgroundColor: '#000',
+    backgroundColor: '#121212',
   },
   controlsRow: {
     flexDirection: 'row',
@@ -198,7 +335,7 @@ const styles = StyleSheet.create({
   },
   bottomSection: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#1E1E1E', // Slightly lighter dark for list
   },
   emptyState: {
     flex: 1,

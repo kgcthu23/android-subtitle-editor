@@ -7,12 +7,12 @@ interface VideoPlayerProps {
     currentSubtitle?: string; // The text to display over the video
     onTimeUpdate?: (timeSec: number) => void;
     playerRef?: React.MutableRefObject<ExpoVideoPlayer | null>;
+    initialTime?: number;
 }
 
-export function VideoPlayer({ videoSource, currentSubtitle, onTimeUpdate, playerRef }: VideoPlayerProps) {
-    const player = useVideoPlayer(videoSource || 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', (player) => {
+export function VideoPlayer({ videoSource, currentSubtitle, onTimeUpdate, playerRef, initialTime }: VideoPlayerProps) {
+    const player = useVideoPlayer(videoSource || null, (player) => {
         player.loop = true;
-        player.play();
     });
 
     // Attach to ref if provided
@@ -21,6 +21,12 @@ export function VideoPlayer({ videoSource, currentSubtitle, onTimeUpdate, player
             playerRef.current = player;
         }
     }, [player, playerRef]);
+
+    React.useEffect(() => {
+        if (player && initialTime !== undefined) {
+            player.currentTime = initialTime;
+        }
+    }, [player, initialTime]);
 
     React.useEffect(() => {
         if (!player) return;
