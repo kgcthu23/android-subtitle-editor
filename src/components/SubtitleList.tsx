@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, FlatList, View, Text, TouchableOpacity } from 'react-native';
+import React, { useCallback } from 'react';
+import { StyleSheet, View, Text, TouchableOpacity, FlatList } from 'react-native';
 import { SubtitleLine } from '../types';
 import { SubtitleItem } from './SubtitleItem';
 
@@ -10,7 +10,7 @@ interface SubtitleListProps {
     onSubtitlePress: (item: SubtitleLine) => void;
 }
 
-export function SubtitleList({ subtitles, activeId, onTextChange, onSubtitlePress }: SubtitleListProps) {
+export const SubtitleList = React.memo(function SubtitleList({ subtitles, activeId, onTextChange, onSubtitlePress }: SubtitleListProps) {
     const listRef = React.useRef<FlatList>(null);
     const lastScrolledId = React.useRef<string | null>(null);
     const [isAutoScrollPaused, setIsAutoScrollPaused] = React.useState(false);
@@ -48,31 +48,40 @@ export function SubtitleList({ subtitles, activeId, onTextChange, onSubtitlePres
 
     const showSyncButton = activeId && isAutoScrollPaused && !visibleIds.has(activeId);
 
+    const renderItem = useCallback(({ item }: { item: SubtitleLine }) => (
+        <SubtitleItem
+            item={item}
+            isActive={item.id === activeId}
+            onTextChange={onTextChange}
+            onPress={onSubtitlePress}
+        />
+    ), [activeId, onTextChange, onSubtitlePress]);
+
+    const keyExtractor = useCallback((item: SubtitleLine) => item.id, []);
+
     return (
         <View style={styles.container}>
             <FlatList
                 ref={listRef}
                 data={subtitles}
-                keyExtractor={(item) => item.id}
+                extraData={activeId}
+                keyExtractor={keyExtractor}
                 onScrollBeginDrag={() => setIsAutoScrollPaused(true)}
                 onViewableItemsChanged={onViewableItemsChanged}
                 viewabilityConfig={viewabilityConfig}
-                onScrollToIndexFailed={(info) => {
+                onScrollToIndexFailed={(info: any) => {
                     setTimeout(() => {
                         try {
                             listRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.5 });
                         } catch (e) { }
                     }, 500);
                 }}
-                renderItem={({ item }) => (
-                    <SubtitleItem
-                        item={item}
-                        isActive={item.id === activeId}
-                        onTextChange={onTextChange}
-                        onPress={onSubtitlePress}
-                    />
-                )}
+                renderItem={renderItem}
                 contentContainerStyle={styles.listContent}
+                removeClippedSubviews={false}
+                maxToRenderPerBatch={10}
+                windowSize={5}
+                initialNumToRender={10}
             />
             {showSyncButton && (
                 <View style={styles.syncButtonWrapper}>
@@ -83,7 +92,7 @@ export function SubtitleList({ subtitles, activeId, onTextChange, onSubtitlePres
             )}
         </View>
     );
-}
+});
 
 const styles = StyleSheet.create({
     container: {
