@@ -10,7 +10,7 @@ interface VideoPlayerProps {
     initialTime?: number;
 }
 
-export function VideoPlayer({ videoSource, currentSubtitle, onTimeUpdate, playerRef, initialTime }: VideoPlayerProps) {
+export const VideoPlayer = React.memo(function VideoPlayer({ videoSource, currentSubtitle, onTimeUpdate, playerRef, initialTime }: VideoPlayerProps) {
     const player = useVideoPlayer(videoSource || null, (player) => {
         player.loop = true;
     });
@@ -55,7 +55,7 @@ export function VideoPlayer({ videoSource, currentSubtitle, onTimeUpdate, player
             )}
         </View>
     );
-}
+});
 
 const styles = StyleSheet.create({
     container: {

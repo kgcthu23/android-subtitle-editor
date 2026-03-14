@@ -9,7 +9,7 @@ export function parseSrt(srtContent: string): SubtitleLine[] {
         if (lines.length >= 3) {
             const indexStr = lines[0].trim();
             const timeStr = lines[1].trim();
-            const textLines = lines.slice(2).join('\n').trim();
+            const textLines = lines.slice(2).join('\n').trim().replace(/<[^>]*>/g, '');
 
             const timeRegex = /(\d{2}):(\d{2}):(\d{2}),(\d{3}) --> (\d{2}):(\d{2}):(\d{2}),(\d{3})/;
             const match = timeStr.match(timeRegex);

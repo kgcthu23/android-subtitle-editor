@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View, KeyboardAvoidingView, Platform, Button, Alert, Text, AppState, BackHandler, TouchableOpacity } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { VideoPlayer } from './src/components/VideoPlayer';
@@ -90,32 +90,28 @@ export default function App() {
     return () => backHandler.remove();
   }, [subtitles]);
 
-  const handleTextChange = (id: string, newText: string) => {
+  const handleTextChange = useCallback((id: string, newText: string) => {
     setSubtitles(prev => prev.map(sub => sub.id === id ? { ...sub, translatedText: newText } : sub));
-  };
+  }, []);
 
-  const handleSubtitlePress = (item: SubtitleLine) => {
+  const handleSubtitlePress = useCallback((item: SubtitleLine) => {
     if (playerRef.current) {
       playerRef.current.currentTime = item.startTime / 1000;
       playerRef.current.play();
     }
-  };
+  }, []);
 
-  const handleTimeUpdate = (timeSec: number) => {
+  const handleTimeUpdate = useCallback((timeSec: number) => {
     currentTimeRef.current = timeSec;
     const timeMs = timeSec * 1000;
     const activeSub = subtitles.find(sub => timeMs >= sub.startTime && timeMs <= sub.endTime);
 
-    if (activeSub) {
-      if (activeSubtitleId !== activeSub.id) {
-        setActiveSubtitleId(activeSub.id);
-      }
-    } else {
-      if (activeSubtitleId !== undefined) {
-        setActiveSubtitleId(undefined);
-      }
-    }
-  };
+    setActiveSubtitleId(prev => {
+      const newId = activeSub ? activeSub.id : undefined;
+      if (prev !== newId) return newId;
+      return prev;
+    });
+  }, [subtitles]);
 
   const loadVideo = async () => {
     try {
@@ -242,7 +238,7 @@ export default function App() {
         <StatusBar style="light" />
         <KeyboardAvoidingView
           style={styles.container}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           {/* Header Bar */}
           <View style={styles.headerBar}>
