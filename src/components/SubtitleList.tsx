@@ -1,16 +1,20 @@
 import React, { useCallback } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, FlatList } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, FlatList, Platform } from 'react-native';
 import { SubtitleLine } from '../types';
 import { SubtitleItem } from './SubtitleItem';
+import { useStore } from '../store/useStore';
 
 interface SubtitleListProps {
-    subtitles: SubtitleLine[];
-    activeId?: string;
-    onTextChange: (id: string, newText: string) => void;
     onSubtitlePress: (item: SubtitleLine) => void;
 }
 
-export const SubtitleList = React.memo(function SubtitleList({ subtitles, activeId, onTextChange, onSubtitlePress }: SubtitleListProps) {
+
+export const SubtitleList = React.memo(function SubtitleList({ onSubtitlePress }: SubtitleListProps) {
+    const subtitles = useStore(state => state.subtitles);
+    const activeId = useStore(state => state.activeSubtitleId);
+    const onTextChange = useStore(state => state.updateSubtitleText);
+    const captureSnapshot = useStore(state => state.captureSnapshot);
+
     const listRef = React.useRef<FlatList>(null);
     const lastScrolledId = React.useRef<string | null>(null);
     const [isAutoScrollPaused, setIsAutoScrollPaused] = React.useState(false);
@@ -54,8 +58,9 @@ export const SubtitleList = React.memo(function SubtitleList({ subtitles, active
             isActive={item.id === activeId}
             onTextChange={onTextChange}
             onPress={onSubtitlePress}
+            onFocus={captureSnapshot}
         />
-    ), [activeId, onTextChange, onSubtitlePress]);
+    ), [activeId, onTextChange, onSubtitlePress, captureSnapshot]);
 
     const keyExtractor = useCallback((item: SubtitleLine) => item.id, []);
 
@@ -78,10 +83,10 @@ export const SubtitleList = React.memo(function SubtitleList({ subtitles, active
                 }}
                 renderItem={renderItem}
                 contentContainerStyle={styles.listContent}
-                removeClippedSubviews={false}
-                maxToRenderPerBatch={10}
-                windowSize={5}
-                initialNumToRender={10}
+                removeClippedSubviews={Platform.OS === 'android'}
+                maxToRenderPerBatch={20}
+                windowSize={11}
+                initialNumToRender={20}
             />
             {showSyncButton && (
                 <View style={styles.syncButtonWrapper}>

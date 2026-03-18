@@ -11,13 +11,17 @@ import { parseSrt, generateSrt } from './src/utils/srtParser';
 import { VideoPlayer as ExpoVideoPlayer } from 'expo-video';
 import { MaterialIcons } from '@expo/vector-icons';
 import { SidebarMenu } from './src/components/SidebarMenu';
+import { useStore } from './src/store/useStore';
+import { UploadFAB } from './src/components/UploadFAB';
+import Toast from 'react-native-toast-message';
 
 export default function App() {
-  const [subtitles, setSubtitles] = useState<SubtitleLine[]>([]);
-  const [videoUri, setVideoUri] = useState<string | undefined>();
-  const [activeSubtitleId, setActiveSubtitleId] = useState<string | undefined>();
-  const [initialTime, setInitialTime] = useState<number | undefined>();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const {
+    subtitles, videoUri, activeSubtitleId, initialTime, isSidebarOpen,
+    setSubtitles, setVideoUri, setActiveSubtitleId, setInitialTime, setIsSidebarOpen,
+    updateSubtitleText, loadAutosaveData, resetApp: storeResetApp,
+    undo, redo, pastSubtitles, futureSubtitles
+  } = useStore();
 
   const playerRef = useRef<ExpoVideoPlayer | null>(null);
   const currentTimeRef = useRef<number>(0);
@@ -31,9 +35,7 @@ export default function App() {
         if (fileInfo.exists) {
           const content = await FileSystem.readAsStringAsync(AUTOSAVE_PATH);
           const data = JSON.parse(content);
-          if (data.currentTime) setInitialTime(data.currentTime);
-          if (data.subtitles && data.subtitles.length > 0) setSubtitles(data.subtitles);
-          if (data.videoUri) setVideoUri(data.videoUri);
+          loadAutosaveData(data);
         }
       } catch (e) {
         console.log('Failed to load autosave', e);
@@ -89,10 +91,6 @@ export default function App() {
     const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
     return () => backHandler.remove();
   }, [subtitles]);
-
-  const handleTextChange = useCallback((id: string, newText: string) => {
-    setSubtitles(prev => prev.map(sub => sub.id === id ? { ...sub, translatedText: newText } : sub));
-  }, []);
 
   const handleSubtitlePress = useCallback((item: SubtitleLine) => {
     if (playerRef.current) {
@@ -215,15 +213,8 @@ export default function App() {
         text: 'Clear',
         style: 'destructive',
         onPress: async () => {
-          setSubtitles([]);
-          setVideoUri(undefined);
-          setActiveSubtitleId(undefined);
-          setInitialTime(0);
+          storeResetApp();
           currentTimeRef.current = 0;
-          setIsSidebarOpen(false);
-          try {
-            await FileSystem.deleteAsync(AUTOSAVE_PATH, { idempotent: true });
-          } catch (e) { }
           if (playerRef.current) {
             playerRef.current.pause();
           }
@@ -259,12 +250,22 @@ export default function App() {
             />
           </View>
 
-          {/* Controls */}
-          <View style={styles.controlsRow}>
-            <Button title="Video" onPress={loadVideo} color="#666" />
-            <Button title="Orig SRT" onPress={loadOriginal} color="#9C27B0" />
-            <Button title="Trans SRT" onPress={loadTranslated} color="#4CAF50" />
-            <Button title="Save" onPress={saveSubtitle} color="#2196F3" />
+          {/* Primary Controls: Editing Actions */}
+          <View style={styles.primaryControlsRow}>
+            <TouchableOpacity onPress={undo} disabled={pastSubtitles.length === 0} style={[styles.actionButton, pastSubtitles.length === 0 && styles.disabledButton]}>
+              <MaterialIcons name="undo" size={24} color={pastSubtitles.length === 0 ? "#777" : "#FF9800"} />
+              <Text style={[styles.actionButtonText, pastSubtitles.length === 0 && styles.disabledText]}>Undo</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity onPress={saveSubtitle} style={[styles.actionButton, styles.saveButton]}>
+              <MaterialIcons name="save" size={24} color="#fff" />
+              <Text style={styles.actionButtonText}>Save</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity onPress={redo} disabled={futureSubtitles.length === 0} style={[styles.actionButton, futureSubtitles.length === 0 && styles.disabledButton]}>
+               <MaterialIcons name="redo" size={24} color={futureSubtitles.length === 0 ? "#777" : "#FF9800"} />
+               <Text style={[styles.actionButtonText, futureSubtitles.length === 0 && styles.disabledText]}>Redo</Text>
+            </TouchableOpacity>
           </View>
 
           {/* Bottom Subtitle List */}
@@ -276,13 +277,16 @@ export default function App() {
               </View>
             ) : (
               <SubtitleList
-                subtitles={subtitles}
-                activeId={activeSubtitleId}
-                onTextChange={handleTextChange}
                 onSubtitlePress={handleSubtitlePress}
               />
             )}
           </View>
+          
+          <UploadFAB 
+             onLoadVideo={loadVideo}
+             onLoadOriginal={loadOriginal}
+             onLoadTranslated={loadTranslated}
+          />
         </KeyboardAvoidingView>
 
         {/* Sidebar Overlay Modal */}
@@ -292,6 +296,7 @@ export default function App() {
           onHomePress={resetApp}
         />
       </SafeAreaView>
+      <Toast />
     </SafeAreaProvider>
   );
 }
@@ -323,11 +328,40 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: '#121212',
   },
-  controlsRow: {
+  primaryControlsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    padding: 10,
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
     backgroundColor: '#333',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#222',
+  },
+  actionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: '#444',
+  },
+  saveButton: {
+    backgroundColor: '#2196F3',
+    paddingHorizontal: 30, // Make save slightly more prominent
+  },
+  disabledButton: {
+    backgroundColor: '#2a2a2a',
+  },
+  actionButtonText: {
+    color: '#fff',
+    marginLeft: 6,
+    fontWeight: 'bold',
+    fontSize: 16
+  },
+  disabledText: {
+    color: '#777'
   },
   bottomSection: {
     flex: 1,
