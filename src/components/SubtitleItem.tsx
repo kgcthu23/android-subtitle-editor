@@ -8,9 +8,10 @@ interface SubtitleItemProps {
     isActive?: boolean;
     onTextChange: (id: string, newText: string) => void;
     onPress: (item: SubtitleLine) => void;
+    onFocus: () => void;
 }
 
-export const SubtitleItem = React.memo(({ item, isActive, onTextChange, onPress }: SubtitleItemProps) => {
+export const SubtitleItem = React.memo(({ item, isActive, onTextChange, onPress, onFocus }: SubtitleItemProps) => {
     return (
         <TouchableOpacity
             style={[styles.container, isActive && styles.activeContainer]}
@@ -33,6 +34,7 @@ export const SubtitleItem = React.memo(({ item, isActive, onTextChange, onPress 
                     onChangeText={(text) => onTextChange(item.id, text)}
                     multiline
                     placeholder="Enter translated subtitle here..."
+                    onFocus={onFocus}
                 />
             </View>
         </TouchableOpacity>
